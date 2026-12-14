@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PDD Haul & Batch Tracker</title>
+
+  <!-- iOS PWA / Home Screen Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PDD Tracker" />
+  <meta name="theme-color" content="#E02E24" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            pdd: {
+              DEFAULT: '#E02E24',
+              dark: '#B81D15',
+              light: '#FFF1F0',
+              accent: '#FF5722'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Theme Variables for Light, Slate, and Dark Modes */
+    :root {
+      --bg-primary: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+      --border-color: #E2E8F0;
+      --nav-bg: rgba(255, 255, 255, 0.9);
+    }
+
+    html.slate-theme {
+      --bg-primary: #1E293B;
+      --bg-card: #334155;
+      --bg-subtle: #273548;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --border-color: #475569;
+      --nav-bg: rgba(30, 41, 59, 0.92);
+    }
+
+    html.dark-theme {
+      --bg-primary: #09090B;
+      --bg-card: #18181B;
+      --bg-subtle: #27272A;
+      --text-primary: #FAFAFA;
+      --text-secondary: #D4D4D8;
+      --text-muted: #71717A;
+      --border-color: #27272A;
+      --nav-bg: rgba(9, 9, 11, 0.92);
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+    }
+
+    .theme-subtle {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-color);
+    }
+
+    .theme-text-primary {
+      color: var(--text-primary);
+    }
+
+    .theme-text-secondary {
+      color: var(--text-secondary);
+    }
+
+    .theme-text-muted {
+      color: var(--text-muted);
+    }
+
+    .theme-border {
+      border-color: var(--border-color);
+    }
+
+    .bottom-nav {
+      background-color: var(--nav-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-color);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Privacy Mode Blur */
+    body.privacy-active .privacy-sensitive {
+      filter: blur(6px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+
+    /* Hide scrollbars on horizontal pill bars */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth modal transition */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-red-500 selection:text-white">
+
+  <!-- TOP STICKY HEADER -->
+  <header class="sticky top-0 z-30 theme-card border-b px-4 py-3 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E02E24] to-[#FF5722] flex items-center justify-center text-white font-extrabold text-base shadow-sm">
+        拼
+      </div>
+      <div>
+        <h1 class="text-base font-bold leading-tight tracking-tight">PDD Haul Tracker</h1>
+        <p class="text-[11px] theme-text-muted font-medium flex items-center gap-1.5">
+          <span>PH Cross-Border</span>
+          <span>•</span>
+          <span id="headerRateDisplay" class="text-emerald-600 dark:text-emerald-400 font-semibold">¥1 = ₱8.15</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <!-- Unboxing Mode Quick Toggle -->
+      <button id="unboxingToggleBtn" onclick="toggleUnboxingMode()" title="Unboxing Checklist Mode"
+        class="p-2.5 rounded-xl theme-subtle border text-xs font-semibold flex items-center gap-1 transition active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+        <span class="hidden sm:inline">Unbox</span>
+      </button>
+
+      <!-- Privacy Mode Toggle -->
+      <button id="privacyToggleBtn" onclick="togglePrivacyMode()" title="Hide Prices & Accounts"
+        class="p-2.5 rounded-xl theme-subtle border transition active:scale-95">
+        <svg id="eyeOpenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+        </svg>
+        <svg id="eyeClosedIcon" class="w-4 h-4 hidden text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+        </svg>
+      </button>
+
+      <!-- Share Summary Card Button -->
+      <button onclick="openShareModal()" title="Share Batch Summary Card"
+        class="p-2.5 rounded-xl bg-red-500/10 text-[#E02E24] border border-red-500/20 transition active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- SAMPLE DATA BANNER (Visible when sample items exist) -->
+  <div id="sampleDataBanner" class="hidden mx-4 mt-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+    <div class="text-xs">
+      <p class="font-bold text-amber-700 dark:text-amber-400">Sample Haul Loaded</p>
+      <p class="theme-text-secondary text-[11px]">Explore batches & pipeline stages, or clear to start fresh.</p>
+    </div>
+    <button onclick="clearSampleData()" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold shadow-sm active:scale-95">
+      Clear Sample
+    </button>
+  </div>
+
+  <!-- UNBOXING MODE BANNER -->
+  <div id="unboxingBanner" class="hidden mx-4 mt-3 p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <span class="text-lg">📦</span>
+      <div>
+        <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Unboxing Checklist Active</p>
+        <p class="text-[11px] theme-text-secondary">Tap items below to mark Received or flag Missing.</p>
+      </div>
+    </div>
+    <button onclick="toggleUnboxingMode()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold">
+      Done
+    </button>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="max-w-2xl mx-auto px-4 pt-3">
+
+    <!-- ==================== TAB 1: ORDERS & TRACKING ==================== -->
+    <section id="tab-orders" class="space-y-3">
+      
+      <!-- Search & Account Filter Bar -->
+      <div class="flex gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 theme-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input type="text" id="searchInput" oninput="renderOrders()" placeholder="Search item, tracking #, or note..."
+            class="w-full pl-9 pr-8 py-2.5 rounded-2xl theme-card border text-sm focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+          <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 theme-text-muted p-1">
+            ✕
+          </button>
+        </div>
+
+        <select id="accountFilter" onchange="renderOrders()"
+          class="px-3 py-2.5 rounded-2xl theme-card border text-xs font-semibold max-w-[120px] truncate focus:outline-none focus:ring-2 focus:ring-[#E02E24]">
+          <option value="ALL">All Accts</option>
+        </select>
+      </div>
+
+      <!-- Horizontal Batch Selector Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="batchPillsContainer">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Horizontal Stage Filter Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="stagePillsContainer">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Mini Summary Strip for Current Filter -->
+      <div class="theme-card border rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs shadow-sm">
+        <div class="flex items-center gap-2">
+          <span class="font-bold" id="filteredCountLabel">0 items</span>
+          <span class="theme-text-muted">•</span>
+          <span class="text-emerald-600 dark:text-emerald-400 font-semibold" id="filteredDeliveredLabel">0 delivered</span>
+        </div>
+        <div class="font-bold privacy-sensitive" id="filteredTotalLabel">
+          ₱0.00 <span class="theme-text-muted font-normal text-[11px]">(¥0)</span>
+        </div>
+      </div>
+
+      <!-- Orders List -->
+      <div id="ordersListContainer" class="space-y-2.5 pb-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SMART ADD / PASTE PARSER ==================== -->
+    <section id="tab-add" class="hidden space-y-4 pb-6">
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">Smart Paste & Quick Add</h2>
+            <p class="text-xs theme-text-secondary">Paste copied PDD order text or fill details below.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-red-500/10 text-[#E02E24] text-[11px] font-bold">CN / EN Parser</span>
+        </div>
+
+        <!-- Smart Paste Box -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold theme-text-secondary">Paste PDD Order / Logistics Text</label>
+            <button type="button" onclick="pasteFromClipboard()" class="text-xs font-bold text-[#E02E24] flex items-center gap-1 active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+              </svg>
+              Paste Clipboard
+            </button>
+          </div>
+          <textarea id="smartPasteInput" rows="3" oninput="parseSmartText()"
+            placeholder="Example: 实付款 ¥38.50 运单号 YT8947261524312 已到达东莞集运仓 无线蓝牙耳机..."
+            class="w-full p-3 rounded-2xl theme-subtle border text-xs focus:outline-none focus:ring-2 focus:ring-[#E02E24]"></textarea>
+          <div id="parseFeedback" class="hidden text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+            <span>✓ Auto-detected details from pasted text!</span>
+          </div>
+        </div>
+
+        <hr class="theme-border" />
+
+        <!-- Duplicate Warning Banner -->
+        <div id="duplicateWarningBox" class="hidden p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-800 dark:text-amber-300">
+          <p class="font-bold flex items-center gap-1.5">⚠️ Possible Duplicate Item Detected</p>
+          <p id="duplicateWarningText" class="mt-0.5 text-[11px]"></p>
+        </div>
+
+        <!-- Order Form -->
+        <form id="orderForm" onsubmit="saveOrder(event)" class="space-y-3.5">
+          <input type="hidden" id="editOrderId" value="" />
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Item Name / Description *</label>
+            <input type="text" id="itemName" required oninput="checkDuplicateItem()"
+              placeholder="e.g., Mechanical Keyboard Keycaps Set"
+              class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Price in CNY (¥)</label>
+              <input type="number" step="0.01" id="priceCny" oninput="syncCurrencyFromCny()"
+                placeholder="0.00"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Price in PHP (₱)</label>
+              <input type="number" step="0.01" id="pricePhp" oninput="syncCurrencyFromPhp()"
+                placeholder="0.00"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm font-semibold text-emerald-600 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Tracking Number</label>
+              <input type="text" id="trackingNumber" placeholder="e.g., JT52819384712"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Quantity</label>
+              <input type="number" id="itemQty" value="1" min="1"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Shipping Stage</label>
+            <select id="shippingStage"
+              class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E02E24]">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Batch Group</label>
+              <input type="text" id="batchName" list="batchSuggestions" placeholder="e.g., 1st Batch"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+              <datalist id="batchSuggestions"></datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">PDD Account</label>
+              <input type="text" id="accountName" list="accountSuggestions" placeholder="e.g., Main Acct"
+                class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-sm focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+              <datalist id="accountSuggestions"></datalist>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Forwarder / Variation Notes</label>
+            <input type="text" id="itemNotes" placeholder="e.g., JetScope Sea Cargo • Black / Large"
+              class="w-full px-3.5 py-2.5 rounded-2xl theme-subtle border text-xs focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+          </div>
+
+          <div class="pt-2 flex gap-2.5">
+            <button type="button" id="cancelEditBtn" onclick="resetOrderForm()" class="hidden flex-1 py-3 rounded-2xl theme-subtle border font-bold text-sm">
+              Cancel
+            </button>
+            <button type="submit" id="saveOrderBtn"
+              class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#E02E24] to-[#FF5722] text-white font-bold text-sm shadow-md shadow-red-500/20 active:scale-[0.99] transition">
+              + Add to Haul Tracker
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ANALYTICS & SPENDING ==================== -->
+    <section id="tab-analytics" class="hidden space-y-4 pb-6">
+      <!-- Total Spend Hero Card -->
+      <div class="rounded-3xl bg-gradient-to-br from-[#E02E24] via-[#D3251B] to-[#991B1B] text-white p-5 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-red-100">Total Cross-Border Spend</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold" id="analyticsTotalItemsBadge">0 Items</span>
+        </div>
+        <div class="mt-2 privacy-sensitive">
+          <div class="text-3xl font-extrabold tracking-tight" id="analyticsTotalPhp">₱0.00</div>
+          <div class="text-sm text-red-100 font-medium mt-0.5" id="analyticsTotalCny">¥0.00 CNY</div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/15 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div class="text-lg font-bold" id="analyticsInTransitCount">0</div>
+            <div class="text-[10px] text-red-100 uppercase">In Transit</div>
+          </div>
+          <div>
+            <div class="text-lg font-bold" id="analyticsDeliveredCount">0</div>
+            <div class="text-[10px] text-red-100 uppercase">Delivered</div>
+          </div>
+          <div>
+            <div class="text-lg font-bold" id="analyticsBatchCount">0</div>
+            <div class="text-[10px] text-red-100 uppercase">Batches</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Breakdown Card -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold">Spending & Progress by Batch</h3>
+        <div id="batchAnalyticsList" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Shipping Pipeline Breakdown Card -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold">Pipeline Stage Breakdown</h3>
+        <div id="stageAnalyticsList" class="space-y-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SETTINGS, RATES & BACKUP ==================== -->
+    <section id="tab-settings" class="hidden space-y-4 pb-6">
+      
+      <!-- Exchange Rate & Defaults -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-3.5">
+        <h3 class="text-sm font-bold">Currency & Defaults</h3>
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <label class="text-xs font-semibold block">CNY (¥) to PHP (₱) Rate</label>
+            <p class="text-[11px] theme-text-muted">Used for auto-converting pasted prices</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold">₱</span>
+            <input type="number" step="0.01" id="exchangeRateInput" onchange="updateExchangeRate()"
+              class="w-24 px-3 py-2 rounded-xl theme-subtle border text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-2 border-t theme-border">
+          <div>
+            <label class="text-xs font-semibold block">Default Batch for New Orders</label>
+            <p class="text-[11px] theme-text-muted">Pre-fills batch field when adding</p>
+          </div>
+          <input type="text" id="defaultBatchInput" onchange="updateDefaultBatch()"
+            class="w-32 px-3 py-2 rounded-xl theme-subtle border text-xs font-semibold text-right focus:outline-none focus:ring-2 focus:ring-[#E02E24]" />
+        </div>
+      </div>
+
+      <!-- Theme Switcher -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold">Appearance Theme</h3>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="setTheme('light')" id="themeBtn-light"
+            class="py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            ☀️ Light
+          </button>
+          <button onclick="setTheme('slate')" id="themeBtn-slate"
+            class="py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            🌊 Slate
+          </button>
+          <button onclick="setTheme('dark')" id="themeBtn-dark"
+            class="py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            🌙 Dark
+          </button>
+        </div>
+      </div>
+
+      <!-- Data Backup & Export -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-3">
+        <div>
+          <h3 class="text-sm font-bold">Local Backup & Export</h3>
+          <p class="text-[11px] theme-text-muted mt-0.5">100% stored on your iPhone browser. Export regularly before clearing Safari/Brave cache.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportJSON()"
+            class="py-2.5 px-3 rounded-2xl theme-subtle border text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95">
+            📥 Export JSON
+          </button>
+          <label class="py-2.5 px-3 rounded-2xl theme-subtle border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95">
+            📤 Import JSON
+            <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          </label>
+        </div>
+
+        <button onclick="exportCSV()"
+          class="w-full py-2.5 px-3 rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-600/25 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95">
+          📊 Export Spreadsheet (CSV for Excel / Sheets)
+        </button>
+
+        <div class="pt-2 border-t theme-border flex gap-2">
+          <button onclick="loadSampleData(true)"
+            class="flex-1 py-2 px-3 rounded-xl theme-subtle border text-[11px] font-semibold active:scale-95">
+            Restore Sample Data
+          </button>
+          <button onclick="requestClearAllData()"
+            class="flex-1 py-2 px-3 rounded-xl bg-red-500/10 text-red-600 border border-red-500/20 text-[11px] font-semibold active:scale-95">
+            Reset All Data
+          </button>
+        </div>
+      </div>
+
+      <!-- iPhone Brave Home Screen Guide -->
+      <div class="theme-card border rounded-3xl p-4 shadow-sm space-y-2">
+        <h3 class="text-sm font-bold flex items-center gap-1.5">📱 Install on iPhone (Brave)</h3>
+        <ol class="text-xs theme-text-secondary space-y-1.5 list-decimal list-inside">
+          <li>Open your hosted GitHub Pages URL in <strong>Brave</strong> on iPhone.</li>
+          <li>Tap the <strong>Share icon</strong> (square with upward arrow) at the bottom bar.</li>
+          <li>Scroll down and tap <strong>"Add to Home Screen"</strong> for a full-screen app experience.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-30">
+    <div class="max-w-2xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('orders')" id="nav-orders"
+        class="flex flex-col items-center justify-center gap-1 text-[#E02E24] font-bold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+        </svg>
+        <span class="text-[10px]">Orders</span>
+      </button>
+
+      <button onclick="switchTab('add')" id="nav-add"
+        class="flex flex-col items-center justify-center gap-1 theme-text-muted font-medium transition">
+        <div class="w-8 h-8 rounded-full bg-[#E02E24] text-white flex items-center justify-center shadow-sm -mt-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </div>
+        <span class="text-[10px]">Quick Add</span>
+      </button>
+
+      <button onclick="switchTab('analytics')" id="nav-analytics"
+        class="flex flex-col items-center justify-center gap-1 theme-text-muted font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+        </svg>
+        <span class="text-[10px]">Spend</span>
+      </button>
+
+      <button onclick="switchTab('settings')" id="nav-settings"
+        class="flex flex-col items-center justify-center gap-1 theme-text-muted font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="text-[10px]">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== SHAREABLE HAUL SUMMARY MODAL ==================== -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md theme-card border rounded-3xl p-5 shadow-2xl animate-slide-up space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Shareable Haul Card</h3>
+        <button onclick="closeShareModal()" class="p-1.5 rounded-full theme-subtle text-xs font-bold">✕</button>
+      </div>
+
+      <!-- Controls for the Card -->
+      <div class="flex items-center justify-between gap-2">
+        <select id="shareBatchSelect" onchange="renderShareCard()"
+          class="flex-1 px-3 py-2 rounded-xl theme-subtle border text-xs font-bold">
+          <option value="ALL">All Batches Combined</option>
+        </select>
+        <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2.5 py-2 rounded-xl theme-subtle border">
+          <input type="checkbox" id="shareShowPriceToggle" checked onchange="renderShareCard()" class="accent-[#E02E24]" />
+          Show Spend
+        </label>
+      </div>
+
+      <!-- Aesthetic Screenshot-Ready Card -->
+      <div id="haulCardPreview" class="rounded-3xl bg-gradient-to-br from-[#1E1B18] via-[#2B1412] to-[#E02E24] text-white p-5 shadow-xl border border-white/10 space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-[#E02E24] flex items-center justify-center font-extrabold text-sm">拼</span>
+            <div>
+              <div class="text-xs font-extrabold tracking-wide uppercase">Pinduoduo PH Haul</div>
+              <div class="text-[10px] text-white/70" id="shareCardDate">Dec 2026</div>
+            </div>
+          </div>
+          <span id="shareCardBatchBadge" class="px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold">All Batches</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-black/25 rounded-2xl p-3 text-center">
+          <div>
+            <div class="text-xl font-extrabold" id="shareCardTotalItems">0</div>
+            <div class="text-[10px] text-white/70 uppercase">Parcels</div>
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-amber-300" id="shareCardTransit">0</div>
+            <div class="text-[10px] text-white/70 uppercase">In Transit</div>
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-emerald-300" id="shareCardDelivered">0</div>
+            <div class="text-[10px] text-white/70 uppercase">Received</div>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px] font-semibold">
+            <span>Haul Completion</span>
+            <span id="shareCardProgressPct">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-black/30 overflow-hidden">
+            <div id="shareCardProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Top Items Preview -->
+        <div id="shareCardItemsList" class="space-y-1 text-[11px] text-white/90 border-t border-white/15 pt-2.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Optional Total Spend Footer -->
+        <div id="shareCardSpendRow" class="pt-2 border-t border-white/15 flex items-center justify-between">
+          <span class="text-xs text-white/75 font-medium">Total Haul Value</span>
+          <div class="text-right">
+            <span class="text-base font-extrabold" id="shareCardTotalPhp">₱0.00</span>
+            <span class="text-[11px] text-white/70 ml-1" id="shareCardTotalCny">(¥0)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="copyShareSummaryText()" class="flex-1 py-3 rounded-2xl bg-[#E02E24] text-white text-xs font-bold shadow-sm active:scale-95">
+          📋 Copy Text Summary
+        </button>
+        <button onclick="closeShareModal()" class="px-4 py-3 rounded-2xl theme-subtle border text-xs font-bold">
+          Close
+        </button>
+      </div>
+      <p class="text-[11px] text-center theme-text-muted">Tip: Press Side Button + Volume Up on iPhone to screenshot the card above!</p>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM CONFIRMATION MODAL (No native confirm/alert) ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-xs theme-card border rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+      <h4 id="confirmTitle" class="text-base font-bold">Are you sure?</h4>
+      <p id="confirmMessage" class="text-xs theme-text-secondary">This action cannot be undone.</p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl theme-subtle border text-xs font-bold">Cancel</button>
+        <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastInner" class="px-4 py-2.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-bold shadow-lg flex items-center gap-2">
+      <span id="toastMsg">Saved!</span>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. CONSTANTS & SHIPPING PIPELINE STAGES (PH / SEA CROSS-BORDER)
+       ========================================================================== */
+    const SHIPPING_STAGES = [
+      { id: 'preparing', label: 'At Shop / Preparing', cn: '待发货', icon: '🏪', badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' },
+      { id: 'china_transit', label: 'Moving in China', cn: '已揽收 / 运输中', icon: '🚚', badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300' },
+      { id: 'warehouse', label: 'Consolidation Warehouse / JetScope', cn: '已到达仓库', icon: '🏭', badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' },
+      { id: 'export_customs', label: 'Export Customs', cn: '出口清关完成', icon: '🛃', badgeClass: 'bg-purple-500/15 text-purple-600 dark:text-purple-300' },
+      { id: 'in_transit', label: 'On the Boat / In Transit', cn: '海运/空运中', icon: '🚢', badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-300' },
+      { id: 'ph_port', label: 'Arrived at PH Port', cn: '到达目的港', icon: '⚓', badgeClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300' },
+      { id: 'ph_customs', label: 'Clearing PH Customs', cn: '目的国清关中', icon: '📋', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+      { id: 'out_delivery', label: 'Out for Delivery', cn: '派送中', icon: '🛵', badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-300' },
+      { id: 'delivered', label: 'Delivered / Received', cn: '已签收', icon: '✅', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+      { id: 'issue', label: 'Missing / Issue Flagged', cn: '异常/缺件', icon: '⚠️', badgeClass: 'bg-red-500/15 text-red-600 dark:text-red-300' }
+    ];
+
+    const STORAGE_KEY = 'pdd_ph_tracker_v1';
+
+    /* ==========================================================================
+       2. APPLICATION STATE
+       ========================================================================== */
+    let appState = {
+      orders: [],
+      settings: {
+        exchangeRate: 8.15,
+        defaultBatch: '1st Batch',
+        theme: 'light',
+        privacyMode: false
+      },
+      ui: {
+        activeTab: 'orders',
+        selectedBatch: 'ALL',
+        selectedStage: 'ALL',
+        unboxingMode: false
+      }
+    };
+
+    /* ==========================================================================
+       3. INITIALIZATION & STORAGE
+       ========================================================================== */
+    function initApp() {
+      loadFromStorage();
+      populateStageDropdown();
+      applyTheme(appState.settings.theme);
+      applyPrivacyMode(appState.settings.privacyMode);
+
+      document.getElementById('exchangeRateInput').value = appState.settings.exchangeRate;
+      document.getElementById('defaultBatchInput').value = appState.settings.defaultBatch;
+      document.getElementById('headerRateDisplay').textContent = `¥1 = ₱${appState.settings.exchangeRate.toFixed(2)}`;
+      document.getElementById('batchName').value = appState.settings.defaultBatch;
+
+      renderAll();
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.orders = Array.isArray(parsed.orders) ? parsed.orders : [];
+          appState.settings = { ...appState.settings, ...(parsed.settings || {}) };
+        } else {
+          // First-time visit: load pre-populated realistic PH PDD sample data
+          loadSampleData(false);
+        }
+      } catch (err) {
+        console.error('Failed to read localStorage:', err);
+        loadSampleData(false);
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          orders: appState.orders,
+          settings: appState.settings
+        }));
+      } catch (err) {
+        showToast('Storage warning: Could not save locally');
+      }
+    }
+
+    function loadSampleData(notify = true) {
+      const rate = appState.settings.exchangeRate || 8.15;
+      appState.orders = [
+        {
+          id: 'smp-1',
+          name: 'Magnetic MagSafe Aluminum Phone Stand',
+          priceCny: 29.90,
+          pricePhp: +(29.90 * rate).toFixed(2),
+          tracking: 'JT52918472610',
+          qty: 1,
+          stage: 'delivered',
+          batch: '1st Batch',
+          account: 'Main Acct',
+          notes: 'JetScope Sea • Space Gray',
+          isSample: true,
+          updatedAt: Date.now() - 86400000 * 3
+        },
+        {
+          id: 'smp-2',
+          name: 'PBT Dye-Sub Keycaps Set (135 Keys)',
+          priceCny: 68.00,
+          pricePhp: +(68.00 * rate).toFixed(2),
+          tracking: 'YT8947261524312',
+          qty: 1,
+          stage: 'out_delivery',
+          batch: '1st Batch',
+          account: 'Main Acct',
+          notes: 'J&T PH Local Rider Assigned',
+          isSample: true,
+          updatedAt: Date.now() - 3600000 * 5
+        },
+        {
+          id: 'smp-3',
+          name: 'Heavyweight Cotton Boxy Oversized Tee (2pcs)',
+          priceCny: 54.00,
+          pricePhp: +(54.00 * rate).toFixed(2),
+          tracking: 'ZTO78361529401',
+          qty: 2,
+          stage: 'ph_customs',
+          batch: '1st Batch',
+          account: 'Alt Voucher Acct',
+          notes: 'Manila North Harbor Customs',
+          isSample: true,
+          updatedAt: Date.now() - 3600000 * 14
+        },
+        {
+          id: 'smp-4',
+          name: 'Portable USB-C GaN 65W Fast Charger',
+          priceCny: 45.50,
+          pricePhp: +(45.50 * rate).toFixed(2),
+          tracking: 'SF14928374650',
+          qty: 1,
+          stage: 'in_transit',
+          batch: '2nd Batch',
+          account: 'Main Acct',
+          notes: 'On the boat to Manila (ETA 6 days)',
+          isSample: true,
+          updatedAt: Date.now() - 86400000
+        },
+        {
+          id: 'smp-5',
+          name: 'Acrylic Desk Organizer & Cable Box',
+          priceCny: 19.80,
+          pricePhp: +(19.80 * rate).toFixed(2),
+          tracking: 'YD43192837465',
+          qty: 1,
+          stage: 'warehouse',
+          batch: '2nd Batch',
+          account: 'Alt Voucher Acct',
+          notes: 'Arrived at Dongguan Consolidation Hub',
+          isSample: true,
+          updatedAt: Date.now() - 7200000
+        }
+      ];
+      saveToStorage();
+      renderAll();
+      if (notify) showToast('Sample PDD haul restored!');
+    }
+
+    function clearSampleData() {
+      appState.orders = appState.orders.filter(o => !o.isSample);
+      saveToStorage();
+      renderAll();
+      showToast('Sample data cleared!');
+    }
+
+    /* ==========================================================================
+       4. SMART PASTE PARSER (CHINESE & ENGLISH PDD TEXT)
+       ========================================================================== */
+    function parseSmartText() {
+      const raw = document.getElementById('smartPasteInput').value.trim();
+      const feedbackEl = document.getElementById('parseFeedback');
+      if (!raw) {
+        feedbackEl.classList.add('hidden');
+        return;
+      }
+
+      let detectedAny = false;
+      const rate = appState.settings.exchangeRate || 8.15;
+
+      // 1. Detect CNY Price (e.g., ¥38.50, ￥128, 实付款38.5, RMB 45.00)
+      const cnyMatch = raw.match(/(?:¥|￥|RMB|实付款|应付|价格)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
+      if (cnyMatch && cnyMatch[1]) {
+        const cnyVal = parseFloat(cnyMatch[1]);
+        if (!isNaN(cnyVal)) {
+          document.getElementById('priceCny').value = cnyVal.toFixed(2);
+          document.getElementById('pricePhp').value = (cnyVal * rate).toFixed(2);
+          detectedAny = true;
+        }
+      }
+
+      // 2. Detect Tracking Number (Common CN/PH couriers: YT, JT, ZTO, SF, YD, STO, EMS, 77, etc.)
+      const trackMatch = raw.match(/\b((?:YT|JT|ZTO|SF|YD|STO|EMS|DPEX|J&T|PH)[0-9A-Z]{8,18}|[0-9]{12,16})\b/i);
+      if (trackMatch && trackMatch[1]) {
+        document.getElementById('trackingNumber').value = trackMatch[1].toUpperCase();
+        detectedAny = true;
+      }
+
+      // 3. Detect Shipping Stage keywords (CN & EN)
+      const stageRules = [
+        { stage: 'delivered', regex: /(已签收|签收成功|delivered|received)/i },
+        { stage: 'out_delivery', regex: /(派送中|正在派件|out for delivery|courier)/i },
+        { stage: 'ph_customs', regex: /(目的国清关|清关中|customs clearance|clearing)/i },
+        { stage: 'ph_port', regex: /(到达目的港|arrived at port|manila port)/i },
+        { stage: 'in_transit', regex: /(海运|空运|干线运输|发往菲律宾|in transit|on the boat|vessel)/i },
+        { stage: 'export_customs', regex: /(出口清关|export customs)/i },
+        { stage: 'warehouse', regex: /(集运仓|到达仓库|入库|jetscope|warehouse|consolidation)/i },
+        { stage: 'china_transit', regex: /(已揽收|运输中|发往|in china|picked up)/i },
+        { stage: 'preparing', regex: /(待发货|备货中|preparing|to ship)/i }
+      ];
+
+      for (const rule of stageRules) {
+        if (rule.regex.test(raw)) {
+          document.getElementById('shippingStage').value = rule.stage;
+          detectedAny = true;
+          break;
+        }
+      }
+
+      // 4. Extract clean item name if Item Name field is currently empty
+      const itemInput = document.getElementById('itemName');
+      if (!itemInput.value.trim()) {
+        // Strip tracking numbers, prices, and common logistics boilerplate to guess title
+        let cleaned = raw
+          .replace(/(?:¥|￥|RMB|实付款|应付)\s*[0-9]+(?:\.[0-9]{1,2})?/gi, '')
+          .replace(/\b(?:YT|JT|ZTO|SF|YD|STO|EMS|PH)[0-9A-Z]{8,18}\b/gi, '')
+          .replace(/(运单号|快递单号|订单编号|已签收|派送中|运输中|已到达仓库|待发货)[:：]?\s*/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (cleaned.length > 2) {
+          itemInput.value = cleaned.slice(0, 80);
+          checkDuplicateItem();
+          detectedAny = true;
+        }
+      }
+
+      if (detectedAny) {
+        feedbackEl.classList.remove('hidden');
+      }
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            document.getElementById('smartPasteInput').value = text;
+            parseSmartText();
+            showToast('Pasted & parsed!');
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback focus for iOS Safari/Brave permission prompt
+      }
+      const box = document.getElementById('smartPasteInput');
+      box.focus();
+      showToast('Tap inside box & select Paste');
+    }
+
+    /* ==========================================================================
+       5. CURRENCY SYNC & DUPLICATE DETECTION
+       ========================================================================== */
+    function syncCurrencyFromCny() {
+      const cny = parseFloat(document.getElementById('priceCny').value);
+      const rate = appState.settings.exchangeRate || 8.15;
+      if (!isNaN(cny)) {
+        document.getElementById('pricePhp').value = (cny * rate).toFixed(2);
+      } else {
+        document.getElementById('pricePhp').value = '';
+      }
+    }
+
+    function syncCurrencyFromPhp() {
+      const php = parseFloat(document.getElementById('pricePhp').value);
+      const rate = appState.settings.exchangeRate || 8.15;
+      if (!isNaN(php) && rate > 0) {
+        document.getElementById('priceCny').value = (php / rate).toFixed(2);
+      } else {
+        document.getElementById('priceCny').value = '';
+      }
+    }
+
+    function checkDuplicateItem() {
+      const inputName = document.getElementById('itemName').value.trim().toLowerCase();
+      const editId = document.getElementById('editOrderId').value;
+      const warnBox = document.getElementById('duplicateWarningBox');
+      const warnText = document.getElementById('duplicateWarningText');
+
+      if (inputName.length < 4) {
+        warnBox.classList.add('hidden');
+        return;
+      }
+
+      const match = appState.orders.find(o => {
+        if (o.id === editId) return false;
+        const existing = o.name.toLowerCase();
+        return existing.includes(inputName) || inputName.includes(existing);
+      });
+
+      if (match) {
+        warnText.textContent = `"${match.name}" is already in ${match.batch} (${getStageMeta(match.stage).label}).`;
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    /* ==========================================================================
+       6. CRUD OPERATIONS (ADD, EDIT, STAGE ADVANCE, UNBOXING, DELETE)
+       ========================================================================== */
+    function saveOrder(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editOrderId').value;
+      const name = document.getElementById('itemName').value.trim();
+      if (!name) return;
+
+      const priceCny = parseFloat(document.getElementById('priceCny').value) || 0;
+      const pricePhp = parseFloat(document.getElementById('pricePhp').value) || +(priceCny * appState.settings.exchangeRate).toFixed(2);
+      const tracking = document.getElementById('trackingNumber').value.trim().toUpperCase();
+      const qty = parseInt(document.getElementById('itemQty').value, 10) || 1;
+      const stage = document.getElementById('shippingStage').value;
+      const batch = document.getElementById('batchName').value.trim() || appState.settings.defaultBatch || '1st Batch';
+      const account = document.getElementById('accountName').value.trim() || 'Main Acct';
+      const notes = document.getElementById('itemNotes').value.trim();
+
+      if (editId) {
+        const idx = appState.orders.findIndex(o => o.id === editId);
+        if (idx !== -1) {
+          appState.orders[idx] = {
+            ...appState.orders[idx],
+            name, priceCny, pricePhp, tracking, qty, stage, batch, account, notes,
+            isSample: false,
+            updatedAt: Date.now()
+          };
+          showToast('Order updated!');
+        }
+      } else {
+        appState.orders.unshift({
+          id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name, priceCny, pricePhp, tracking, qty, stage, batch, account, notes,
+          isSample: false,
+          updatedAt: Date.now()
+        });
+        showToast('Added to haul!');
+      }
+
+      saveToStorage();
+      resetOrderForm();
+      renderAll();
+      switchTab('orders');
+    }
+
+    function editOrder(id) {
+      const order = appState.orders.find(o => o.id === id);
+      if (!order) return;
+
+      document.getElementById('editOrderId').value = order.id;
+      document.getElementById('itemName').value = order.name;
+      document.getElementById('priceCny').value = order.priceCny || '';
+      document.getElementById('pricePhp').value = order.pricePhp || '';
+      document.getElementById('trackingNumber').value = order.tracking || '';
+      document.getElementById('itemQty').value = order.qty || 1;
+      document.getElementById('shippingStage').value = order.stage;
+      document.getElementById('batchName').value = order.batch;
+      document.getElementById('accountName').value = order.account;
+      document.getElementById('itemNotes').value = order.notes || '';
+
+      document.getElementById('saveOrderBtn').textContent = 'Save Changes';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('duplicateWarningBox').classList.add('hidden');
+
+      switchTab('add');
+    }
+
+    function resetOrderForm() {
+      document.getElementById('orderForm').reset();
+      document.getElementById('editOrderId').value = '';
+      document.getElementById('smartPasteInput').value = '';
+      document.getElementById('parseFeedback').classList.add('hidden');
+      document.getElementById('duplicateWarningBox').classList.add('hidden');
+      document.getElementById('batchName').value = appState.settings.defaultBatch || '1st Batch';
+      document.getElementById('saveOrderBtn').textContent = '+ Add to Haul Tracker';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function updateOrderStage(id, newStage) {
+      const order = appState.orders.find(o => o.id === id);
+      if (!order) return;
+      order.stage = newStage;
+      order.updatedAt = Date.now();
+      saveToStorage();
+      renderAll();
+      const meta = getStageMeta(newStage);
+      showToast(`${meta.icon} ${meta.label}`);
+    }
+
+    function advanceNextStage(id) {
+      const order = appState.orders.find(o => o.id === id);
+      if (!order) return;
+      const pipelineIds = SHIPPING_STAGES.filter(s => s.id !== 'issue').map(s => s.id);
+      const currIdx = pipelineIds.indexOf(order.stage);
+      if (currIdx >= 0 && currIdx < pipelineIds.length - 1) {
+        updateOrderStage(id, pipelineIds[currIdx + 1]);
+      }
+    }
+
+    function requestDeleteOrder(id) {
+      openConfirmModal('Delete Item?', 'Remove this parcel from your haul tracker?', () => {
+        appState.orders = appState.orders.filter(o => o.id !== id);
+        saveToStorage();
+        renderAll();
+        showToast('Item deleted');
+      });
+    }
+
+    function copyTracking(tracking) {
+      if (!tracking) return;
+      const temp = document.createElement('textarea');
+      temp.value = tracking;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Copied: ${tracking}`);
+    }
+
+    /* ==========================================================================
+       7. RENDERING FUNCTIONS (ORDERS, FILTERS, ANALYTICS, SHARE CARD)
+       ========================================================================== */
+    function getStageMeta(stageId) {
+      return SHIPPING_STAGES.find(s => s.id === stageId) || SHIPPING_STAGES[0];
+    }
+
+    function populateStageDropdown() {
+      const select = document.getElementById('shippingStage');
+      select.innerHTML = SHIPPING_STAGES.map(s =>
+        `<option value="${s.id}">${s.icon} ${s.label} (${s.cn})</option>`
+      ).join('');
+    }
+
+    function renderAll() {
+      // Sample banner visibility
+      const hasSample = appState.orders.some(o => o.isSample);
+      document.getElementById('sampleDataBanner').classList.toggle('hidden', !hasSample);
+
+      updateSuggestionsAndFilters();
+      renderOrders();
+      renderAnalytics();
+    }
+
+    function updateSuggestionsAndFilters() {
+      const batches = [...new Set(appState.orders.map(o => o.batch).filter(Boolean))];
+      const accounts = [...new Set(appState.orders.map(o => o.account).filter(Boolean))];
+
+      // Datalists for Add Form
+      document.getElementById('batchSuggestions').innerHTML = batches.map(b => `<option value="${escapeHtml(b)}">`).join('');
+      document.getElementById('accountSuggestions').innerHTML = accounts.map(a => `<option value="${escapeHtml(a)}">`).join('');
+
+      // Account Filter Dropdown
+      const acctSelect = document.getElementById('accountFilter');
+      const prevAcct = acctSelect.value;
+      acctSelect.innerHTML = `<option value="ALL">All Accts</option>` +
+        accounts.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+      if (accounts.includes(prevAcct)) acctSelect.value = prevAcct;
+
+      // Batch Pills
+      if (appState.ui.selectedBatch !== 'ALL' && !batches.includes(appState.ui.selectedBatch)) {
+        appState.ui.selectedBatch = 'ALL';
+      }
+      const batchContainer = document.getElementById('batchPillsContainer');
+      const allBatchPills = ['ALL', ...batches];
+      batchContainer.innerHTML = allBatchPills.map(b => {
+        const active = appState.ui.selectedBatch === b;
+        const count = b === 'ALL' ? appState.orders.length : appState.orders.filter(o => o.batch === b).length;
+        return `
+          <button onclick="selectBatchFilter('${escapeAttr(b)}')"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${
+              active
+                ? 'bg-[#E02E24] text-white border-[#E02E24] shadow-xs'
+                : 'theme-card theme-text-secondary hover:border-red-400'
+            }">
+            ${b === 'ALL' ? 'All Batches' : escapeHtml(b)} <span class="opacity-75 ml-0.5">(${count})</span>
+          </button>
+        `;
+      }).join('');
+
+      // Stage Pills
+      const stageContainer = document.getElementById('stagePillsContainer');
+      const stageOptions = [{ id: 'ALL', label: 'All Stages', icon: '📦' }, ...SHIPPING_STAGES];
+      stageContainer.innerHTML = stageOptions.map(st => {
+        const active = appState.ui.selectedStage === st.id;
+        const count = st.id === 'ALL' ? appState.orders.length : appState.orders.filter(o => o.stage === st.id).length;
+        if (st.id !== 'ALL' && count === 0) return '';
+        return `
+          <button onclick="selectStageFilter('${st.id}')"
+            class="shrink-0 px-3 py-1 rounded-xl text-[11px] font-semibold border transition ${
+              active
+                ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 border-transparent'
+                : 'theme-subtle theme-text-secondary'
+            }">
+            ${st.icon} ${st.label} (${count})
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectBatchFilter(batch) {
+      appState.ui.selectedBatch = batch;
+      updateSuggestionsAndFilters();
+      renderOrders();
+    }
+
+    function selectStageFilter(stage) {
+      appState.ui.selectedStage = stage;
+      updateSuggestionsAndFilters();
+      renderOrders();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderOrders();
+    }
+
+    function getFilteredOrders() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+      const acct = document.getElementById('accountFilter').value;
+
+      return appState.orders.filter(o => {
+        if (appState.ui.selectedBatch !== 'ALL' && o.batch !== appState.ui.selectedBatch) return false;
+        if (appState.ui.selectedStage !== 'ALL' && o.stage !== appState.ui.selectedStage) return false;
+        if (acct !== 'ALL' && o.account !== acct) return false;
+        if (q) {
+          const hay = `${o.name} ${o.tracking} ${o.notes} ${o.batch} ${o.account}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderOrders() {
+      const filtered = getFilteredOrders();
+      const container = document.getElementById('ordersListContainer');
+
+      // Update mini summary strip
+      const totalPhp = filtered.reduce((acc, o) => acc + (Number(o.pricePhp) || 0), 0);
+      const totalCny = filtered.reduce((acc, o) => acc + (Number(o.priceCny) || 0), 0);
+      const deliveredCount = filtered.filter(o => o.stage === 'delivered').length;
+
+      document.getElementById('filteredCountLabel').textContent = `${filtered.length} parcel${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('filteredDeliveredLabel').textContent = `${deliveredCount} delivered`;
+      document.getElementById('filteredTotalLabel').innerHTML =
+        `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="theme-text-muted font-normal text-[11px]">(¥${totalCny.toFixed(1)})</span>`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="theme-card border rounded-3xl p-8 text-center space-y-2.5">
+            <div class="text-3xl">📭</div>
+            <h3 class="text-sm font-bold">No parcels match this filter</h3>
+            <p class="text-xs theme-text-muted">Tap "+ Quick Add" below to paste a PDD order or clear your active filters.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(order => {
+        const meta = getStageMeta(order.stage);
+        const isDelivered = order.stage === 'delivered';
+        const isIssue = order.stage === 'issue';
+
+        // Unboxing Checklist Mode Card
+        if (appState.ui.unboxingMode) {
+          return `
+            <div class="theme-card border rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 ${
+              isDelivered ? 'border-emerald-500/40 bg-emerald-500/5' : isIssue ? 'border-red-500/40 bg-red-500/5' : ''
+            }">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md theme-subtle text-[10px] font-bold">${escapeHtml(order.batch)}</span>
+                  <span class="text-[11px] font-mono theme-text-muted truncate">${escapeHtml(order.tracking || 'No Tracking')}</span>
+                </div>
+                <h4 class="text-sm font-bold mt-1 leading-snug ${isDelivered ? 'line-through opacity-60' : ''}">${escapeHtml(order.name)}</h4>
+                <p class="text-[11px] theme-text-secondary mt-0.5">Qty: ${order.qty || 1} ${order.notes ? '• ' + escapeHtml(order.notes) : ''}</p>
+              </div>
+              <div class="flex flex-col gap-1.5 shrink-0">
+                <button onclick="updateOrderStage('${order.id}', 'delivered')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    isDelivered ? 'bg-emerald-600 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  }">
+                  ✅ Received
+                </button>
+                <button onclick="updateOrderStage('${order.id}', 'issue')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    isIssue ? 'bg-red-600 text-white' : 'bg-red-500/15 text-red-600 dark:text-red-300'
+                  }">
+                  ⚠️ Missing
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        // Standard Detailed Order Card
+        return `
+          <div class="theme-card border rounded-3xl p-4 shadow-xs space-y-3 transition">
+            <!-- Top Row: Batch, Account & Price -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-lg bg-red-500/10 text-[#E02E24] text-[11px] font-bold">
+                  ${escapeHtml(order.batch)}
+                </span>
+                <span class="px-2 py-0.5 rounded-lg theme-subtle border text-[11px] font-medium theme-text-secondary privacy-sensitive">
+                  👤 ${escapeHtml(order.account)}
+                </span>
+                ${order.qty > 1 ? `<span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold">x${order.qty}</span>` : ''}
+              </div>
+              <div class="text-right shrink-0 privacy-sensitive">
+                <div class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
+                  ₱${Number(order.pricePhp || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div class="text-[10px] theme-text-muted font-medium">¥${Number(order.priceCny || 0).toFixed(2)}</div>
+              </div>
+            </div>
+
+            <!-- Middle Row: Item Title & Notes -->
+            <div>
+              <h4 class="text-sm font-bold leading-snug">${escapeHtml(order.name)}</h4>
+              ${order.notes ? `<p class="text-xs theme-text-secondary mt-0.5">${escapeHtml(order.notes)}</p>` : ''}
+            </div>
+
+            <!-- Tracking Pill -->
+            ${order.tracking ? `
+              <div class="flex items-center justify-between px-3 py-1.5 rounded-xl theme-subtle border">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[11px] theme-text-muted">Waybill:</span>
+                  <span class="text-xs font-mono font-bold truncate">${escapeHtml(order.tracking)}</span>
+                </div>
+                <button onclick="copyTracking('${escapeAttr(order.tracking)}')" class="text-[11px] font-bold text-[#E02E24] shrink-0 ml-2 active:scale-95">
+                  Copy
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Bottom Row: Stage Selector & Quick Actions -->
+            <div class="pt-1 flex items-center justify-between gap-2">
+              <div class="flex-1 min-w-0">
+                <select onchange="updateOrderStage('${order.id}', this.value)"
+                  class="w-full px-2.5 py-2 rounded-xl text-xs font-bold border border-transparent focus:outline-none ${meta.badgeClass}">
+                  ${SHIPPING_STAGES.map(st =>
+                    `<option value="${st.id}" ${st.id === order.stage ? 'selected' : ''}>${st.icon} ${st.label}</option>`
+                  ).join('')}
+                </select>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                ${!isDelivered && !isIssue ? `
+                  <button onclick="advanceNextStage('${order.id}')" title="Advance to Next Stage"
+                    class="p-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold active:scale-95">
+                    Next →
+                  </button>
+                ` : ''}
+                <button onclick="editOrder('${order.id}')" title="Edit Item"
+                  class="p-2 rounded-xl theme-subtle border theme-text-secondary active:scale-95">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                  </svg>
+                </button>
+                <button onclick="requestDeleteOrder('${order.id}')" title="Delete Item"
+                  class="p-2 rounded-xl theme-subtle border text-red-500 active:scale-95">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAnalytics() {
+      const orders = appState.orders;
+      const totalPhp = orders.reduce((s, o) => s + (Number(o.pricePhp) || 0), 0);
+      const totalCny = orders.reduce((s, o) => s + (Number(o.priceCny) || 0), 0);
+      const delivered = orders.filter(o => o.stage === 'delivered').length;
+      const inTransit = orders.filter(o => o.stage !== 'delivered' && o.stage !== 'issue').length;
+      const batches = [...new Set(orders.map(o => o.batch).filter(Boolean))];
+
+      document.getElementById('analyticsTotalItemsBadge').textContent = `${orders.length} Parcel${orders.length === 1 ? '' : 's'}`;
+      document.getElementById('analyticsTotalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('analyticsTotalCny').textContent = `¥${totalCny.toFixed(2)} CNY (@ ₱${appState.settings.exchangeRate})`;
+      document.getElementById('analyticsInTransitCount').textContent = inTransit;
+      document.getElementById('analyticsDeliveredCount').textContent = delivered;
+      document.getElementById('analyticsBatchCount').textContent = batches.length;
+
+      // Batch Breakdown
+      const batchListEl = document.getElementById('batchAnalyticsList');
+      if (batches.length === 0) {
+        batchListEl.innerHTML = `<p class="text-xs theme-text-muted">No batches recorded yet.</p>`;
+      } else {
+        batchListEl.innerHTML = batches.map(b => {
+          const bOrders = orders.filter(o => o.batch === b);
+          const bPhp = bOrders.reduce((s, o) => s + (Number(o.pricePhp) || 0), 0);
+          const bDeliv = bOrders.filter(o => o.stage === 'delivered').length;
+          const pct = Math.round((bDeliv / bOrders.length) * 100);
+          return `
+            <div class="p-3 rounded-2xl theme-subtle border space-y-2">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs font-bold">${escapeHtml(b)}</span>
+                  <span class="text-[11px] theme-text-muted ml-1.5">(${bDeliv}/${bOrders.length} delivered)</span>
+                </div>
+                <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 privacy-sensitive">
+                  ₱${bPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-300/40 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Stage Breakdown
+      const stageListEl = document.getElementById('stageAnalyticsList');
+      stageListEl.innerHTML = SHIPPING_STAGES.map(st => {
+        const count = orders.filter(o => o.stage === st.id).length;
+        if (count === 0) return '';
+        const pct = orders.length ? Math.round((count / orders.length) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between text-xs py-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <span>${st.icon}</span>
+              <span class="font-medium truncate">${st.label}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold">${count}</span>
+              <span class="text-[11px] theme-text-muted w-9 text-right">${pct}%</span>
+            </div>
+          </div>
+        `;
+      }).join('') || `<p class="text-xs theme-text-muted">Add parcels to see pipeline breakdown.</p>`;
+    }
+
+    /* ==========================================================================
+       8. SHAREABLE HAUL SUMMARY CARD MODAL
+       ========================================================================== */
+    function openShareModal() {
+      const batches = [...new Set(appState.orders.map(o => o.batch).filter(Boolean))];
+      const select = document.getElementById('shareBatchSelect');
+      select.innerHTML = `<option value="ALL">All Batches Combined</option>` +
+        batches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+
+      if (appState.ui.selectedBatch !== 'ALL') {
+        select.value = appState.ui.selectedBatch;
+      }
+
+      renderShareCard();
+      document.getElementById('shareModal').classList.remove('hidden');
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    function renderShareCard() {
+      const batchVal = document.getElementById('shareBatchSelect').value;
+      const showSpend = document.getElementById('shareShowPriceToggle').checked;
+      const subset = batchVal === 'ALL' ? appState.orders : appState.orders.filter(o => o.batch === batchVal);
+
+      const total = subset.length;
+      const delivered = subset.filter(o => o.stage === 'delivered').length;
+      const transit = subset.filter(o => o.stage !== 'delivered' && o.stage !== 'issue').length;
+      const pct = total > 0 ? Math.round((delivered / total) * 100) : 0;
+
+      const totalPhp = subset.reduce((s, o) => s + (Number(o.pricePhp) || 0), 0);
+      const totalCny = subset.reduce((s, o) => s + (Number(o.priceCny) || 0), 0);
+
+      document.getElementById('shareCardDate').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      document.getElementById('shareCardBatchBadge').textContent = batchVal === 'ALL' ? 'All Batches' : batchVal;
+      document.getElementById('shareCardTotalItems').textContent = total;
+      document.getElementById('shareCardTransit').textContent = transit;
+      document.getElementById('shareCardDelivered').textContent = delivered;
+      document.getElementById('shareCardProgressPct').textContent = `${pct}%`;
+      document.getElementById('shareCardProgressBar').style.width = `${pct}%`;
+
+      const itemsPreview = subset.slice(0, 4).map(o => {
+        const meta = getStageMeta(o.stage);
+        return `<div class="flex items-center justify-between gap-2">
+          <span class="truncate">• ${escapeHtml(o.name)}</span>
+          <span class="shrink-0 text-[10px] opacity-80">${meta.icon}</span>
+        </div>`;
+      }).join('');
+      const moreCount = subset.length > 4 ? `<div class="text-[10px] text-white/60 italic">+ ${subset.length - 4} more item(s)...</div>` : '';
+      document.getElementById('shareCardItemsList').innerHTML = itemsPreview + moreCount || '<div class="text-white/60">No items in selection</div>';
+
+      const spendRow = document.getElementById('shareCardSpendRow');
+      spendRow.classList.toggle('hidden', !showSpend);
+      document.getElementById('shareCardTotalPhp').textContent = `₱${totalPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('shareCardTotalCny').textContent = `(¥${totalCny.toFixed(1)})`;
+    }
+
+    function copyShareSummaryText() {
+      const batchVal = document.getElementById('shareBatchSelect').value;
+      const showSpend = document.getElementById('shareShowPriceToggle').checked;
+      const subset = batchVal === 'ALL' ? appState.orders : appState.orders.filter(o => o.batch === batchVal);
+      const totalPhp = subset.reduce((s, o) => s + (Number(o.pricePhp) || 0), 0);
+      const delivered = subset.filter(o => o.stage === 'delivered').length;
+
+      let text = `📦 PDD Haul Update (${batchVal === 'ALL' ? 'All Batches' : batchVal})\n`;
+      text += `✅ Progress: ${delivered}/${subset.length} parcels received\n`;
+      if (showSpend) text += `💰 Total: ₱${totalPhp.toFixed(2)}\n`;
+      text += `\nItems:\n` + subset.map(o => `- ${getStageMeta(o.stage).icon} ${o.name}`).join('\n');
+
+      copyTracking(text);
+    }
+
+    /* ==========================================================================
+       9. NAVIGATION, UI TOGGLES, THEME & BACKUP EXPORT/IMPORT
+       ========================================================================== */
+    function switchTab(tabName) {
+      appState.ui.activeTab = tabName;
+      ['orders', 'add', 'analytics', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.classList.add('text-[#E02E24]', 'font-bold');
+          navBtn.classList.remove('theme-text-muted', 'font-medium');
+        } else {
+          navBtn.classList.remove('text-[#E02E24]', 'font-bold');
+          navBtn.classList.add('theme-text-muted', 'font-medium');
+        }
+      });
+
+      if (tabName === 'analytics') renderAnalytics();
+    }
+
+    function toggleUnboxingMode() {
+      appState.ui.unboxingMode = !appState.ui.unboxingMode;
+      document.getElementById('unboxingBanner').classList.toggle('hidden', !appState.ui.unboxingMode);
+      const btn = document.getElementById('unboxingToggleBtn');
+      btn.classList.toggle('bg-indigo-600', appState.ui.unboxingMode);
+      btn.classList.toggle('text-white', appState.ui.unboxingMode);
+      if (appState.ui.activeTab !== 'orders') switchTab('orders');
+      renderOrders();
+    }
+
+    function togglePrivacyMode() {
+      appState.settings.privacyMode = !appState.settings.privacyMode;
+      applyPrivacyMode(appState.settings.privacyMode);
+      saveToStorage();
+      showToast(appState.settings.privacyMode ? 'Privacy Mode ON (Blurred)' : 'Privacy Mode OFF');
+    }
+
+    function applyPrivacyMode(enabled) {
+      document.body.classList.toggle('privacy-active', enabled);
+      document.getElementById('eyeOpenIcon').classList.toggle('hidden', enabled);
+      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !enabled);
+    }
+
+    function setTheme(themeName) {
+      appState.settings.theme = themeName;
+      applyTheme(themeName);
+      saveToStorage();
+    }
+
+    function applyTheme(themeName) {
+      const html = document.documentElement;
+      html.classList.remove('light', 'slate-theme', 'dark-theme', 'dark');
+      if (themeName === 'slate') {
+        html.classList.add('slate-theme', 'dark');
+      } else if (themeName === 'dark') {
+        html.classList.add('dark-theme', 'dark');
+      } else {
+        html.classList.add('light');
+      }
+
+      ['light', 'slate', 'dark'].forEach(t => {
+        const btn = document.getElementById(`themeBtn-${t}`);
+        if (btn) {
+          btn.classList.toggle('border-[#E02E24]', t === themeName);
+          btn.classList.toggle('bg-red-500/10', t === themeName);
+          btn.classList.toggle('text-[#E02E24]', t === themeName);
+        }
+      });
+    }
+
+    function updateExchangeRate() {
+      const val = parseFloat(document.getElementById('exchangeRateInput').value);
+      if (!isNaN(val) && val > 0) {
+        appState.settings.exchangeRate = val;
+        document.getElementById('headerRateDisplay').textContent = `¥1 = ₱${val.toFixed(2)}`;
+        saveToStorage();
+        showToast(`Rate set to ₱${val.toFixed(2)}`);
+      }
+    }
+
+    function updateDefaultBatch() {
+      const val = document.getElementById('defaultBatchInput').value.trim();
+      if (val) {
+        appState.settings.defaultBatch = val;
+        document.getElementById('batchName').value = val;
+        saveToStorage();
+        showToast(`Default batch: ${val}`);
+      }
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `pdd-haul-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('JSON backup exported!');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.orders)) {
+            appState.orders = parsed.orders;
+            if (parsed.settings) appState.settings = { ...appState.settings, ...parsed.settings };
+            saveToStorage();
+            initApp();
+            showToast(`Imported ${appState.orders.length} orders!`);
+          } else {
+            showToast('Invalid backup JSON format');
+          }
+        } catch (err) {
+          showToast('Error reading JSON file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportCSV() {
+      const headers = ['Batch', 'Account', 'Item Name', 'Qty', 'Price CNY', 'Price PHP', 'Tracking Number', 'Stage', 'Notes'];
+      const rows = appState.orders.map(o => [
+        o.batch,
+        o.account,
+        o.name,
+        o.qty || 1,
+        (o.priceCny || 0).toFixed(2),
+        (o.pricePhp || 0).toFixed(2),
+        o.tracking || '',
+        getStageMeta(o.stage).label,
+        o.notes || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, `pdd-haul-${new Date().toISOString().slice(0, 10)}.csv`);
+      showToast('CSV exported!');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function requestClearAllData() {
+      openConfirmModal('Reset All Data?', 'This will permanently delete all your saved PDD orders on this device.', () => {
+        appState.orders = [];
+        saveToStorage();
+        renderAll();
+        showToast('All orders cleared');
+      });
+    }
+
+    /* ==========================================================================
+       10. HELPERS (MODAL, TOAST, ESCAPING)
+       ========================================================================== */
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
